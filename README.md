@@ -30,6 +30,16 @@ It runs entirely in your browser, in English, Spanish or Valencian: the language
 
 The matching table is kept only in that browser. Anonymize and prepare the grades on the same computer and in the same browser, or use **Save a copy** and **Load a copy** to move it to another one. **Do not use a private or incognito window**, and do not clear your browsing data between the two steps: the table would be lost. The first time you use OCR, the page loads about 7 MB.
 
+#### Run it on your own computer
+
+You can also run the web version from your own copy of the code. Opening `docs/index.html` with a double click does not work, because the browser blocks part of the program. Use the launcher instead; it needs Python 3 and nothing else:
+
+1. Download this repository (*Code → Download ZIP*) and unpack it.
+2. Open a terminal in that folder and type `python3 src/abrir_web.py --lang en` (on Windows, `py` instead of `python3`).
+3. The page opens in your browser at `http://127.0.0.1:8765/`, reachable only from your computer. Keep the terminal open while you use it, and press Ctrl+C to quit.
+
+The browser keeps the matching tables separately for each address, so a table made on your computer does not show up on the official website, or the other way round. Use **Save a copy** and **Load a copy** to move it.
+
 ### How to use it
 
 1. **Moodle:** in the assignment, choose *Download all submissions*. Do not unpack the ZIP.
@@ -144,6 +154,16 @@ Está en castellano, valenciano e inglés: se pone sola en el idioma principal d
 Hace lo mismo que la versión de escritorio: lee el ZIP de Aules con Word, LibreOffice, PowerPoint, PDF, Excel, Calc, código, imágenes y comprimidos ZIP, RAR o 7z; lee con OCR las imágenes y las páginas escaneadas ([Tesseract.js](https://github.com/naptha/tesseract.js), en castellano y valenciano); y hace *Preparar notas*. Además, muestra el resultado en pantalla para revisarlo y corregirlo antes de descargarlo. Lo único que no puede hacer es borrar el ZIP de Aules de tu ordenador: bórralo tú al terminar.
 
 La tabla de correspondencia se guarda solo en ese navegador: hay que anonimizar y preparar las notas en el mismo ordenador y navegador, o usar **Guardar copia** y **Cargar copia** para pasarla a otro. **No uses una ventana privada o de incógnito**, y no borres los datos de navegación entre los dos pasos: la tabla se perdería. La primera vez que se usa el OCR, la página carga unos 7 MB (el lector y los idiomas), que el navegador guarda para las siguientes veces.
+
+#### Ejecutarla en tu ordenador
+
+También puedes usar la versión web desde tu propia copia del código. Abrir `docs/index.html` con doble clic no funciona, porque el navegador bloquea parte del programa. Usa el lanzador; solo necesita Python 3:
+
+1. Descarga este repositorio (*Code → Download ZIP*) y descomprímelo.
+2. Abre una terminal en esa carpeta y escribe `python3 src/abrir_web.py` (en Windows, `py` en lugar de `python3`).
+3. La página se abre en el navegador en `http://127.0.0.1:8765/`, accesible solo desde tu ordenador. Deja la terminal abierta mientras la usas y pulsa Ctrl+C para salir.
+
+El navegador guarda las tablas por separado para cada dirección: una tabla creada en tu ordenador no aparece en la web oficial, ni al revés. Para pasarla, usa **Guardar copia** y **Cargar copia**.
 
 #### Tutorial paso a paso
 
@@ -337,6 +357,7 @@ anonimizador-moodle/
 ├── src/                     Código común (Python)
 │   ├── anonimizar_aules.py
 │   ├── preparar_notas.py
+│   ├── abrir_web.py         Abre la versión web (docs/) con un servidor local
 │   ├── palabras_comunes.py  Palabras corrientes del inglés, para no confundirlas con usuarios
 │   └── idioma.py, textos_en.py   Idioma y textos en inglés
 ├── windows-en/, linux-en/   Lo mismo en inglés: se generan con crear_instaladores_en.py
@@ -402,6 +423,7 @@ Mentre corregeixes, cada alumne té un codi aleatori i només tu, en el teu ordi
 > **Versió 1.3, en proves.** Usa-la sota la teua responsabilitat, revisa sempre el resultat abans de pujar-lo a cap servei i llig el [descàrrec de responsabilitat](#descargo-de-responsabilidad) (en castellà). Fes primer una prova amb una tasca d'assaig.
 
 - **Versió web, sense instal·lar res i en valencià:** https://jlcmes.github.io/MoodleAnonymizer/
+- **La versió web en el teu ordinador:** descarrega este repositori i executa `python3 src/abrir_web.py` (en Windows, `py`). Obrir `docs/index.html` amb doble clic no funciona.
 - **Tutorial pas a pas:** [llegir-lo](TUTORIAL_va.md) o [descarregar-lo en PDF](Tutorial_anonimizador_moodle_va.pdf)
 - **Guia completa:** [guia per al professorat](docs/guia-professorat.md)
 - **Versió d'escriptori** (Windows i LliureX): [Releases](../../releases/latest). El programa d'escriptori està en castellà i en anglés.

@@ -107,6 +107,41 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(fuera, [], "la página ha pedido algo fuera de su origen")
         self.assertEqual(errores, [])
 
+    def test_aviso_al_abrir_desde_el_disco(self):
+        disco = (Path(__file__).resolve().parent.parent / "docs" / "index.html").as_uri()
+        with sync_playwright() as p:
+            for opciones, url, avisos in [([], disco, 1), ([], self.url, 0),
+                                          (["--allow-file-access-from-files"], disco, 0)]:
+                b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox", *opciones])
+                pg = b.new_context(locale="es-ES").new_page()
+                pg.goto(url)
+                self.assertEqual(pg.locator("#aviso-local").count(), avisos, (opciones, url))
+                if avisos:
+                    texto = pg.inner_text("#aviso-local")
+                    self.assertIn("src/abrir_web.py", texto)
+                    self.assertIn("jlcmes.github.io/MoodleAnonymizer", texto)
+                b.close()
+
+    def test_aviso_segun_el_navegador(self):
+        disco = (Path(__file__).resolve().parent.parent / "docs" / "index.html").as_uri()
+        opciones = ["--allow-file-access-from-files", "security.fileuri.strict_origin_policy"]
+        casos = [
+            ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+             "Chrome/140.0 Safari/537.36 Edg/140.0", opciones[0]),
+            ("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", opciones[1]),
+            ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+             "(KHTML, like Gecko) Version/18.0 Safari/605.1.15", None),
+        ]
+        with sync_playwright() as p:
+            b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            for agente, esperada in casos:      # Chrome de verdad que dice ser otro navegador
+                pg = b.new_context(locale="es-ES", user_agent=agente).new_page()
+                pg.goto(disco)
+                texto = pg.inner_text("#aviso-local")
+                self.assertEqual([o for o in opciones if o in texto], [esperada] if esperada else [], agente)
+                self.assertEqual("Poco recomendable" in texto, bool(esperada), agente)
+            b.close()
+
     def test_idioma_del_navegador(self):
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])

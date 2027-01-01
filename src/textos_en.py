@@ -244,4 +244,10 @@ EN = {
       "[ID NUMBER]",
     "[NIA]":
       "[STUDENT ID]",
+    "[X] El puerto {} está ocupado. ¿Ya está abierta la web? Cierra esa ventana y prueba otra vez.":
+        "[X] Port {} is busy. Is the web page already open? Close that window and try again.",
+    "Web abierta en {}":
+        "Web page open at {}",
+    "Deja esta ventana abierta mientras la uses. Para salir, pulsa Ctrl+C.":
+        "Keep this window open while you use it. Press Ctrl+C to quit.",
 }
