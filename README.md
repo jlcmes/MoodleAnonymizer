@@ -54,7 +54,7 @@ The matching table is kept only in that browser. Anonymize and prepare the grade
 ### What it does
 
 - Converts each submission to Markdown: Word, LibreOffice, HTML, PDF, PowerPoint (with speaker notes), Excel and Calc (values and formulas), code and plain text, images, and `.zip`, `.rar` and `.7z` files inside the submission. The desktop version also reads `.rtf`.
-- **Reads images and scanned pages with OCR, locally.** Images are never sent: only their text, anonymized. In OCR text, names are also matched approximately, because OCR gets some letters wrong.
+- **Reads images and scanned pages with OCR, locally.** The output contains only their text, anonymized, unless you ask for covered copies with `--tapar-imagenes` (desktop version). In OCR text, names are also matched approximately, because OCR gets some letters wrong.
 - Replaces with a **random code, new for each assignment** (A473, A118…): students' first and last names, with or without accents; username-like forms such as `jsmith`, `smithj` or `john.smith`; common spelling variants (O'Brien / OBrien, Müller / Mueller, van der Berg / vanderberg); names written in Chinese, Arabic, Hindi and other scripts, as they appear in Moodle; and a classmate's name when it appears in another submission.
 - Replaces email addresses, Spanish ID numbers, US Social Security numbers written with dashes, and phone numbers in the usual formats with `[EMAIL]`, `[ID NUMBER]` and `[PHONE]`.
 - Fills in the Moodle grading worksheet and then destroys the matching table. It keeps the table only if something needs fixing: codes that are not in it, or grades that are not a number or are above the maximum.
@@ -73,11 +73,26 @@ It installs Python if needed (Windows) and its components (about 300 MB), and cr
 
 ```bash
 # from the unpacked folder (Windows: py instead of .venv/bin/python)
-.venv/bin/python anonimizar_aules.py "Assignment 3-12345.zip" --lang en [--con-ocr | --sin-ocr] [--nia] [--dias 30] [-o folder]
+.venv/bin/python anonimizar_aules.py "Assignment 3-12345.zip" --lang en [--con-ocr | --sin-ocr] [--ocr-todas] [--tapar-imagenes] [--nia] [--dias 30] [-o folder]
 .venv/bin/python preparar_notas.py grades.csv "Grades-Assignment 3-12345.csv" --lang en
 ```
 
 `--con-ocr` / `--sin-ocr`: read images, or skip them. `--nia`: also remove 8-digit numbers. `--dias`: delete tables older than that many days (0 = never).
+
+`--ocr-todas` (experimental): also read the images on PDF pages that have text. Much slower.
+
+#### Images with the personal data covered
+
+`--tapar-imagenes` (experimental, off by default) also saves a copy of each image read with OCR, for submissions that cannot be graded from the text alone: a diagram, a network topology, a screenshot of a program.
+
+- It draws a white rectangle with the student's code over the same data that is replaced in the text: names, usernames, emails, ID and phone numbers.
+- The copies go in the `images` folder (`A123-img-001.jpg`, `A123-img-002.png`…) and the Markdown links to each one, next to its text. An image repeated in a student's submission, such as a letterhead, is saved once and linked every time it appears. They carry no metadata (author, GPS). If an image cannot be covered, it is not copied.
+- Screenshots rotated 90, 180 or 270 degrees are saved upright.
+- Add `--ocr-todas` to include the images on PDF pages that have text.
+- `--margen-tapado N` (advanced, 20 by default) makes each rectangle N% of the text height larger. Raise it if part of a letter shows; lower it if it covers the text next to it.
+
+> [!IMPORTANT]
+> **Look at every image before uploading it.** Whatever the OCR does not read is not covered: handwriting, signatures, very small or decorative text, or a name that is not in the class list. Faces are not covered either.
 
 ### Known limitations
 
@@ -88,7 +103,9 @@ It installs Python if needed (Windows) and its components (about 300 MB), and cr
 - **Grades must be plain numbers.** Letter grades (B+), percentages and marks on another scale are not copied to the worksheet: the program tells you which ones.
 - To separate first and last names it assumes "First Last1 Last2" or "Last, First". The particles it ignores (*de*, *van*, *von*…) are mostly Spanish and European.
 - **OCR** reads printed text and screenshots well, but handwriting very badly. The web version's OCR is set up for Spanish and Catalan/Valencian; it also reads English, with more mistakes.
-- A diagram without text inside a document cannot be graded this way.
+- **Images on PDF pages with text are skipped by default.** The option to read them is experimental and has not been measured on very small text. In the web version, images on two-column pages may end up out of place.
+- **Two columns may get mixed** line by line, both in text and inside an image.
+- A diagram without text inside a document cannot be graded from the text alone: in the desktop version, use `--tapar-imagenes`.
 - Old Office formats (`.doc`, `.ppt`, `.xls`) are not accepted. Spreadsheets are limited to 200 rows and 30 columns per sheet, without charts.
 
 ### Data protection
@@ -165,13 +182,13 @@ Aules ──ZIP──▶ Anonimizar Moodle ──.md con códigos──▶ IA �
 **Anonimizar Moodle**
 - Lee el ZIP de *Descargar todas las entregas* de una tarea de Aules.
 - Convierte cada entrega a Markdown: `.docx`, `.odt`, `.rtf`, `.html`, `.pdf`, `.pptx` (con las notas del orador), `.xlsx` y `.ods` de LibreOffice Calc (valores de cada hoja y lista de fórmulas), código y texto plano (`.py`, `.java`, `.sql`, `.sh`, `.ps1`, `.xml`, `.json`…), imágenes, y comprimidos `.zip`, `.rar` y `.7z` dentro de la entrega.
-- **Lee con OCR, en local** ([RapidOCR](https://github.com/RapidAI/RapidOCR)), los PDF escaneados, las fotos y las capturas de pantalla que hay dentro de los Word, LibreOffice y PowerPoint. Las imágenes nunca se envían: solo su texto, anonimizado. En el texto del OCR, los nombres se buscan también de forma aproximada (por ejemplo "Mufioz" en lugar de "Muñoz"), porque el OCR se equivoca en alguna letra.
+- **Lee con OCR, en local** ([RapidOCR](https://github.com/RapidAI/RapidOCR)), los PDF escaneados, las fotos y las capturas de pantalla que hay dentro de los Word, LibreOffice y PowerPoint. A la salida solo va su texto, anonimizado (salvo con `--tapar-imagenes`). En el texto del OCR, los nombres se buscan también de forma aproximada (por ejemplo "Mufioz" en lugar de "Muñoz"), porque el OCR se equivoca en alguna letra.
 - Sustituye por un **código aleatorio nuevo en cada tarea** (A473, A118…):
   - nombres y apellidos de los alumnos, con o sin tildes y en mayúsculas;
   - formas pegadas tipo usuario: `jperez`, `juan.perez`, `JuanPerez`;
   - el nombre de un compañero que aparezca en otra entrega.
 - Cambia emails, DNI/NIE y teléfonos por `[EMAIL]`, `[DNI]` y `[TELEFONO]`.
-- No copia ninguna imagen a la salida, porque pueden mostrar nombres o caras.
+- No copia ninguna imagen a la salida, porque pueden mostrar nombres o caras. Si las necesitas para corregir, puedes pedir [copias con los datos personales tapados](#imágenes-con-los-datos-personales-tapados).
 - Guarda la tabla código-alumno de esa tarea solo en local, en la carpeta `PRIVADO/`, dentro de la carpeta del programa (en Linux, con permisos solo para tu usuario).
 - Borra automáticamente las tablas con más de 30 días y ofrece borrar el ZIP original de Aules.
 
@@ -262,7 +279,7 @@ Uso desde la línea de comandos, desde la carpeta descomprimida:
 
 ```bat
 :: Windows  (--dias 0: no borrar las tablas antiguas)
-py anonimizar_aules.py "Tarea 3-12345.zip" [--con-ocr | --sin-ocr] [--nia] [--dias 30] [-o carpeta_salida]
+py anonimizar_aules.py "Tarea 3-12345.zip" [--con-ocr | --sin-ocr] [--ocr-todas] [--tapar-imagenes] [--nia] [--dias 30] [-o carpeta_salida]
 py preparar_notas.py notas.csv "Calificaciones-...-12345.csv"
 ```
 
@@ -276,7 +293,22 @@ py preparar_notas.py notas.csv "Calificaciones-...-12345.csv"
 
 Al empezar, el programa pregunta si se anonimizan también las imágenes y los PDF escaneados (OCR, más lento). `--con-ocr` y `--sin-ocr` responden por adelantado; con `--sin-ocr` las imágenes se omiten.
 
+`--ocr-todas` (en pruebas) lee además las imágenes de las páginas de PDF con texto. Es mucho más lento.
+
 `--nia` borra también los números de 8 cifras. No está activado por defecto porque borraría valores legítimos, como `11111111` en ejercicios de redes.
+
+#### Imágenes con los datos personales tapados
+
+`--tapar-imagenes` (en pruebas, desactivado por defecto) guarda además una copia de cada imagen leída con OCR, para las entregas que no se pueden corregir solo con el texto: un esquema, una topología de red, la captura de un programa.
+
+- Dibuja un rectángulo blanco con el código del alumno sobre los mismos datos que se sustituyen en el texto: nombres, usuarios, emails, DNI y teléfonos.
+- Las copias van a la carpeta `imagenes` (`A123-img-001.jpg`, `A123-img-002.png`…) y el Markdown enlaza cada una junto a su texto. Una imagen repetida en la entrega de un alumno, como un membrete, se guarda una sola vez y se enlaza cada vez que aparece. No llevan metadatos (autor, GPS). Si una imagen no se puede tapar, no se copia.
+- Las capturas giradas 90, 180 o 270 grados se guardan derechas.
+- Añade `--ocr-todas` para incluir las imágenes de las páginas de PDF con texto.
+- `--margen-tapado N` (avanzado, 20 por defecto) agranda cada rectángulo un N% de la altura del texto. Súbelo si asoma parte de una letra; bájalo si tapa el texto de al lado.
+
+> [!IMPORTANT]
+> **Mira todas las imágenes antes de subirlas.** Lo que el OCR no lee no se tapa: letra manuscrita, firmas, letra muy pequeña o decorativa, o un nombre que no está en la lista de la clase. Las caras tampoco se tapan.
 
 ### Limitaciones conocidas
 
@@ -284,7 +316,9 @@ Al empezar, el programa pregunta si se anonimizan también las imágenes y los P
 - **No detecta apodos ni otras formas del nombre** que no estén en Moodle (*Paco* si en Moodle es *Francisco*), ni un nombre escrito en otro alfabeto. Tampoco un nombre suelto en minúsculas (*rosa*), porque puede ser una palabra corriente.
 - **Las notas tienen que ser números.** Las letras, los porcentajes y las notas sobre otra escala no se pasan a la hoja: el programa dice cuáles son.
 - **OCR:** lee bien texto impreso y capturas de pantalla, pero **muy mal la letra manuscrita**. El texto del OCR puede tener errores; la IA lo recibe marcado como tal. Cada página escaneada tarda unos segundos.
-- El texto de las imágenes de un Word o un PowerPoint aparece en su sitio, pero sin la imagen: un esquema o un diagrama sin texto no se puede corregir así.
+- **Las imágenes de las páginas de PDF con texto se omiten por defecto.** La opción para leerlas está en pruebas y no se ha medido con letra muy pequeña. En la web, en páginas a dos columnas pueden quedar fuera de su sitio.
+- **Dos columnas pueden mezclarse** línea a línea, tanto en el texto como dentro de una imagen.
+- El texto de las imágenes de un Word o un PowerPoint aparece en su sitio, pero sin la imagen: un esquema o un diagrama sin texto no se puede corregir así: usa `--tapar-imagenes`.
 - **No acepta formatos antiguos de Office** (`.doc`, `.ppt`, `.xls`): avisa para que pidas al alumno el formato actual o lo revises a mano.
 - De las hojas de cálculo (Excel y LibreOffice Calc) incluye como máximo 200 filas y 30 columnas por hoja. No incluye gráficos ni imágenes de la hoja, y las fórmulas aparecen con los nombres de función en inglés, que es como las guardan los dos programas (`SUM` = `SUMA`).
 - Los `.rar` con contraseña, dañados o con enlaces sospechosos no se abren: avisa.
@@ -337,6 +371,8 @@ anonimizador-moodle/
 ├── src/                     Código común (Python)
 │   ├── anonimizar_aules.py
 │   ├── preparar_notas.py
+│   ├── ocr.py               Lectura de imágenes con RapidOCR
+│   ├── tapar_imagenes.py    Copias de las imágenes con los datos tapados
 │   ├── palabras_comunes.py  Palabras corrientes del inglés, para no confundirlas con usuarios
 │   └── idioma.py, textos_en.py   Idioma y textos en inglés
 ├── windows-en/, linux-en/   Lo mismo en inglés: se generan con crear_instaladores_en.py

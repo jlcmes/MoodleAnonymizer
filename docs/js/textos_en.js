@@ -190,8 +190,10 @@ export const EN_HTML = {
     "In Moodle, open the assignment and choose <b>Download all submissions</b>. Then drop the ZIP here, without unpacking it.",
   "📦 <b>Suelta aquí el ZIP de Moodle</b><br>o haz clic para elegirlo":
     "📦 <b>Drop the Moodle ZIP here</b><br>or click to choose it",
-  "<input type=\"checkbox\" id=\"ocr\" checked=\"\"> <b>Anonimizar también las imágenes y los PDF escaneados</b> (más lento, con OCR).<br><span class=\"suave\">Desmárcalo si las entregas son solo texto o no necesitas las capturas: irá mucho más rápido y las imágenes no se envían a la IA (se omiten).</span>":
-    "<input type=\"checkbox\" id=\"ocr\" checked> <b>Anonymize images and scanned PDFs too</b> (slower, uses OCR).<br><span class=\"suave\">Untick this if the submissions are text only or you do not need the screenshots: it will be much faster, and images are not sent to the AI (they are omitted).</span>",
+  "<input type=\"checkbox\" id=\"ocr\" checked=\"\"> <b>Anonimizar también las imágenes (archivos .jpg o .png, y las de Word, LibreOffice y PowerPoint) y los PDF escaneados</b> (más lento, con OCR).<br><span class=\"suave\">Desmárcalo si las entregas son solo texto o no necesitas las capturas: irá mucho más rápido y las imágenes no se envían a la IA (se omiten).</span>":
+    "<input type=\"checkbox\" id=\"ocr\" checked> <b>Anonymize images too (.jpg or .png files, and those in Word, LibreOffice and PowerPoint) and scanned PDFs</b> (slower, uses OCR).<br><span class=\"suave\">Untick this if the submissions are text only or you do not need the screenshots: it will be much faster, and images are not sent to the AI (they are omitted).</span>",
+  "<input type=\"checkbox\" id=\"ocrTodas\"> <b>Leer todas las imágenes de los documentos PDF</b> (mucho más lento, con OCR).<br><span class=\"suave\">Útil para anonimizar documentos con capturas de pantalla, pero también se procesarán imágenes como membretes, logotipos, etc.</span>":
+    "<input type=\"checkbox\" id=\"ocrTodas\"> <b>Read all the images in PDF documents</b> (much slower, uses OCR).<br><span class=\"suave\">Useful to anonymize documents with screenshots, but images such as letterheads, logos, etc. will also be processed.</span>",
   "<input type=\"checkbox\" id=\"nia\"> Borrar también los números de 8 cifras (NIA)":
     "<input type=\"checkbox\" id=\"nia\"> Also remove 8-digit numbers (student IDs)",
   "Revisa el texto antes de subirlo":

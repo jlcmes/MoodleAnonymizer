@@ -35,6 +35,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "src"))
 
 import anonimizar_aules as aa  # noqa: E402
+import ocr  # noqa: E402
 import preparar_notas as pn    # noqa: E402
 
 NODE = shutil.which("node")
@@ -696,6 +697,90 @@ class TestOCR(unittest.TestCase):
             self.assertFalse(contiene(salida, p), salida)
 
 
+class TestOCRTodas(unittest.TestCase):
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_imagen_en_pagina_con_texto(self):
+        import pymupdf
+        from PIL import Image, ImageDraw, ImageFont
+        with tempfile.TemporaryDirectory() as d:
+            im = Image.new("RGB", (900, 200), "white")
+            ImageDraw.Draw(im).text((20, 60), "Alumno: Juan Pérez", fill="black",
+                                    font=ImageFont.load_default(size=44))
+            im.save(Path(d) / "captura.png")
+            ruta = Path(d) / "mi trabajo (1).pdf"
+            with pymupdf.open() as pdf:
+                pg = pdf.new_page()
+                pg.insert_text((50, 60), "TEXTO ANTES de la captura de pantalla")
+                pg.insert_image(pymupdf.Rect(50, 100, 500, 200), filename=str(Path(d) / "captura.png"))
+                pg.insert_text((50, 240), "TEXTO DESPUES de la captura de pantalla")
+                pdf.save(str(ruta))
+            self.addCleanup(setattr, aa, "OCR_TODAS", False)
+            aa.OCR_TODAS = False
+            self.assertNotIn("Alumno", aa.convertir_pdf(ruta)[0])
+            aa.OCR_TODAS = True
+            md, aviso = aa.convertir_pdf(ruta)
+        self.assertIsNone(aviso)
+        # el texto de la imagen queda en su sitio, entre los dos párrafos
+        self.assertLess(md.index("ANTES"), md.index("Alumno"))
+        self.assertLess(md.index("Alumno"), md.index("DESPUES"))
+        self.assertNotIn("base64", md)
+        salida = aa.Anonimizador({"A1": "Juan Pérez García"}, False)(md)[0]
+        self.assertFalse(contiene(salida, "juan"), salida)
+
+
+class TestOCRRepetidas(unittest.TestCase):
+    def test_una_sola_lectura_por_imagen(self):
+        from unittest import mock
+        motor = mock.Mock()
+        with mock.patch.object(aa, "motor_ocr", return_value=motor), \
+             mock.patch.object(aa, "leer_imagen", return_value=(None, [([], [("hola", 0.9, [])])])) as leer, \
+             mock.patch.object(aa, "USAR_OCR", True), mock.patch.dict(aa._LEIDAS, clear=True):
+            self.assertEqual([aa.ocr_imagen(x * 3000) for x in (b"a", b"a", b"b")], ["hola"] * 3)
+        self.assertEqual(leer.call_count, 2)
+
+
+def captura(lineas, tam=24, giro=0) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    fuente = ImageFont.load_default(tam)
+    im = Image.new("RGB", (int(max(fuente.getlength(l) for l in lineas)) + 60, tam * 2 * len(lineas) + 20), "white")
+    for i, l in enumerate(lineas):
+        ImageDraw.Draw(im).text((30, 15 + tam * 2 * i), l, font=fuente, fill="black")
+    b = io.BytesIO()
+    im.rotate(giro, expand=True).save(b, "PNG")
+    return b.getvalue()
+
+
+class TestSentidoDelTexto(unittest.TestCase):
+    def test_girar(self):
+        # esquina superior derecha de una imagen de 30x10: tras un cuarto de vuelta, la superior izquierda
+        self.assertEqual(ocr.girar([(30, 0)], 1, 30, 10), [(0, 0)])
+        self.assertEqual(ocr.girar([(5, 2)], 4, 30, 10), [(5, 2)])
+
+    def test_mayoria(self):
+        def linea(k, conf=0.9):
+            letras = [("a", 1, ocr.girar([(0, 0)], k, 9, 9)), ("b", 1, ocr.girar([(5, 0)], k, 9, 9))]
+            return [], [("ab", conf, letras)]
+        # girar los puntos k cuartos deja el texto a falta de 4-k para estar derecho
+        self.assertEqual(ocr.mayoritario([linea(0), linea(0), linea(2)]), (0, True))
+        self.assertEqual(ocr.mayoritario([linea(1), linea(1), linea(0)]), (3, True))
+        self.assertEqual(ocr.mayoritario([linea(0, 0.6), linea(2, 0.9)]), (2, False))
+        self.assertEqual(ocr.mayoritario([linea(0)]), (0, False))
+        self.assertEqual(ocr.mayoritario([]), (0, True))
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_linea_que_rapidocr_lee_del_reves(self):
+        # con este tamaño y esta letra, RapidOCR la daba por girada: "l- sl $~:nunqnzeduen"
+        datos = captura(["juanperez@ubuntu:~$ ls -la"], tam=18)
+        self.assertIn("juanperez@ubuntu", aa.ocr_imagen(datos))
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_capturas_giradas(self):
+        lineas = ["Primera linea del trabajo", "Alumno: Juan Perez", "total 48", "Ultima linea del trabajo"]
+        for giro in (0, 90, 180, 270):
+            with self.subTest(giro=giro):
+                self.assertEqual(aa.ocr_imagen(captura(lineas, giro=giro)).splitlines(), lineas)
+
+
 class TestSeguridadConversion(unittest.TestCase):
     def test_imagenes_fuera_del_documento(self):
         with tempfile.TemporaryDirectory() as d:
@@ -728,6 +813,156 @@ class TestSeguridadConversion(unittest.TestCase):
             salida = a(f"{md}\n> {aviso}")[0]
             self.assertNotIn("juan", salida.lower())
             self.assertNotIn("perez", salida.lower())
+
+
+def imagen_con_nombre(antes, nombre, despues, tam=28) -> bytes:
+    """PNG con el nombre en rojo y el resto en negro, para medir qué queda sin tapar."""
+    from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
+    fuente = ImageFont.load_default(tam)
+    im = Image.new("RGB", (int(fuente.getlength(antes + nombre + despues)) + 60, tam * 3), "white")
+    d, x = ImageDraw.Draw(im), 30
+    for trozo, color in ((antes, "black"), (nombre, (220, 0, 0)), (despues, "black")):
+        d.text((x, tam), trozo, font=fuente, fill=color)
+        x += fuente.getlength(trozo)
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("Author", "Juan Pérez García")
+    b = io.BytesIO()
+    im.save(b, "PNG", pnginfo=meta)
+    return b.getvalue()
+
+
+def pixeles_rojos(datos: bytes) -> int:
+    from PIL import Image, ImageChops
+    r, g, _ = Image.open(io.BytesIO(datos)).convert("RGB").split()
+    return ImageChops.subtract(r, g).point(lambda v: 255 if v > 60 else 0).histogram()[255]
+
+
+class TestTaparImagenes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="test_tapar_"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.anon = aa.Anonimizador({"A123": "Juan Pérez García"}, False)
+
+    def test_trozos_que_se_tapan(self):
+        t = aa.Tapado(self.anon, self.tmp, 20)
+        self.assertEqual(t._sensibles("Informe de Juan Pérez García, curso"), [(11, 28, "A123")])
+        self.assertEqual(t._sensibles("C:\\Users\\jperez\\doc"), [(9, 15, "A123")])
+        self.assertEqual(t._sensibles("correo: ana@x.es"), [(8, 16, "EMAIL")])
+        self.assertEqual(t._sensibles("ls -la"), [])
+
+    def test_si_las_letras_no_cuadran_se_tapa_la_linea(self):
+        linea = [[0, 0], [100, 0], [100, 10], [0, 10]]
+        letra = [[20, 0], [30, 0], [30, 10], [20, 10]]
+        self.assertEqual(aa.Tapado._caja("ab", 1, 2, linea, [("a", 1, letra), ("b", 1, letra)]), (20, 0, 30, 10))
+        self.assertEqual(aa.Tapado._caja("ab", 1, 2, linea, [("a", 1, letra)]), (0, 0, 100, 10))
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_no_quedan_letras_del_nombre(self):
+        t = aa.Tapado(self.anon, self.tmp, 20)
+        for antes, nombre, despues in [("Informe de ", "Juan Pérez García", ", curso 2026"),
+                                       ("C:\\Users\\", "jperez", "\\Documents\\practica.docx"),
+                                       ("$ whoami ", "jperez", "")]:
+            with self.subTest(nombre=nombre, antes=antes):
+                original = imagen_con_nombre(antes, nombre, despues)
+                ext, copia = t._tapar(original, *aa.leer_imagen(aa.motor_ocr(), original))
+                self.assertEqual(ext, ".png")
+                self.assertGreater(pixeles_rojos(original), 100)
+                self.assertEqual(pixeles_rojos(copia), 0)
+                self.assertNotIn(b"Author", copia)
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_captura_girada(self):
+        from PIL import Image
+        t = aa.Tapado(self.anon, self.tmp, 20)
+        derecha = imagen_con_nombre("Informe de ", "Juan Pérez García", ", curso 2026")
+        for giro in (90, 180, 270):
+            with self.subTest(giro=giro):
+                b = io.BytesIO()
+                im = Image.open(io.BytesIO(derecha))
+                im.rotate(giro, expand=True).save(b, "PNG")
+                leida, lineas = aa.leer_imagen(aa.motor_ocr(), b.getvalue())
+                copia = t._tapar(b.getvalue(), leida, lineas)[1]
+                self.assertEqual(pixeles_rojos(copia), 0)
+                self.assertEqual(Image.open(io.BytesIO(copia)).size, im.size)      # enderezada
+                texto = "\n".join(l[0][0] for _, l in aa.leer_imagen(aa.motor_ocr(), copia)[1])
+                self.assertIn("Informe", texto)                                    # el resto sigue ahí
+                self.assertIn("2026", texto)
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_un_solo_ocr_por_imagen(self):
+        """La misma lectura da el texto del Markdown y las posiciones que se tapan."""
+        from unittest import mock
+        datos = imagen_con_nombre("Alumno: ", "Juan Pérez García", "")
+        tapado = aa.Tapado(self.anon, self.tmp, 20)
+        tapado.alumno("A123")
+        with mock.patch.object(aa, "TAPADO", tapado), mock.patch.dict(aa._LEIDAS, clear=True), \
+             mock.patch.object(aa, "leer_imagen", wraps=aa.leer_imagen) as leer:
+            md = [aa.bloque_ocr(aa.ocr_imagen(datos)) for _ in range(2)]           # la segunda es repetida
+            self.assertEqual(leer.call_count, 1)
+            for bloque in md:                                                      # mismo enlace las dos veces
+                self.assertIn("Alumno", bloque)
+                self.assertIn("![](imagenes/A123-img-001.png)", bloque)
+            tapado.alumno("A456")                                                  # otro alumno: su propia copia
+            for _ in range(2):
+                self.assertIn("![](imagenes/A456-img-001.png)", aa.bloque_ocr(aa.ocr_imagen(datos)))
+            self.assertEqual(leer.call_count, 1)
+            self.assertEqual(tapado.total, 2)
+            # si la copia falla, queda el texto sin enlace y tampoco se lee otra vez
+            with mock.patch.object(tapado, "_tapar", side_effect=OSError):
+                bloque = aa.bloque_ocr(aa.ocr_imagen(imagen_con_nombre("Alumna: ", "Juan Pérez García", "")))
+            self.assertEqual(leer.call_count, 2)
+            self.assertIn("Alumna", bloque)
+            self.assertNotIn("![]", bloque)
+        self.assertEqual(len(list((self.tmp / "imagenes").iterdir())), 2)
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_formatos(self):
+        from PIL import Image
+        im = Image.open(io.BytesIO(imagen_con_nombre("Alumno: ", "Juan Pérez García", "")))
+        t = aa.Tapado(self.anon, self.tmp, 20)
+        for formato, ext in (("JPEG", ".jpg"), ("GIF", ".gif"), ("BMP", ".bmp"), ("TIFF", ".tiff"), ("WEBP", ".webp")):
+            with self.subTest(formato=formato):
+                b = io.BytesIO()
+                im.save(b, formato)
+                salida, copia = t._tapar(b.getvalue(), *aa.leer_imagen(aa.motor_ocr(), b.getvalue()))
+                self.assertEqual(salida, ext)
+                self.assertEqual(Image.open(io.BytesIO(copia)).format, formato)
+                self.assertEqual(pixeles_rojos(copia), 0)
+
+    @unittest.skipUnless(_hay_ocr(), "RapidOCR no está instalado")
+    def test_programa_completo(self):
+        p = Programa()
+        self.addCleanup(p.borrar)
+        entrega = p.trabajo / "tarea" / "Juan Pérez García_5101_assignsubmission_file_"
+        entrega.mkdir(parents=True)
+        datos = imagen_con_nombre("Alumno: ", "Juan Pérez García", "")
+        (entrega / "foto.png").write_bytes(datos)
+        import docx
+        from docx.shared import Inches
+        d = docx.Document()
+        d.add_picture(io.BytesIO(datos), width=Inches(5))
+        d.save(str(entrega / "practica.docx"))
+        origen = p.trabajo / "tarea"
+
+        def ejecutar(*args):
+            return subprocess.run([sys.executable, str(p.src / "anonimizar_aules.py"), str(origen), *args],
+                                  capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=600,
+                                  env={**os.environ, "DISPLAY": "", "WAYLAND_DISPLAY": ""})
+
+        salida = origen.with_name("tarea_anonimizado")
+        r = ejecutar("--con-ocr")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(list(salida.rglob("*.png")), [])      # sin la opción no se copia nada
+        r = ejecutar("--tapar-imagenes")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        md = next(salida.glob("A*.md"))
+        copias = sorted((salida / "imagenes").iterdir())
+        self.assertEqual([c.name for c in copias], [f"{md.stem}-img-001.png"])      # la misma en los dos archivos
+        self.assertEqual(md.read_text(encoding="utf-8").count(f"![](imagenes/{copias[0].name})"), 2)
+        for c in copias:
+            self.assertIn(f"![](imagenes/{c.name})", md.read_text(encoding="utf-8"))
+            self.assertEqual(pixeles_rojos(c.read_bytes()), 0)
+        self.assertNotEqual(ejecutar("--tapar-imagenes", "--sin-ocr").returncode, 0)
 
 
 if __name__ == "__main__":
