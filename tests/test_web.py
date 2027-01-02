@@ -107,6 +107,35 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(fuera, [], "la página ha pedido algo fuera de su origen")
         self.assertEqual(errores, [])
 
+    def test_imagenes_en_paginas_con_texto(self):
+        import pymupdf
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.new("RGB", (900, 200), "white")
+        ImageDraw.Draw(im).text((20, 60), "Alumno: Pedro Gomez", fill="black",
+                                font=ImageFont.load_default(size=56))
+        captura = self.tmp / "captura.png"
+        im.save(captura)
+        with pymupdf.open() as pdf:
+            pg = pdf.new_page()
+            pg.insert_text((50, 60), "TEXTO ANTES de la captura de pantalla")
+            pg.insert_image(pymupdf.Rect(50, 100, 500, 200), filename=str(captura))
+            pg.insert_text((50, 240), "TEXTO DESPUES de la captura de pantalla")
+            datos = list(pdf.tobytes())
+        convertir = """async ([datos, todas]) => {
+            const m = await import('./js/extraer.js');
+            m.opciones.ocrTodas = todas;
+            return (await m.convertir('trabajo.pdf', new Uint8Array(datos))).md;
+        }"""
+        with sync_playwright() as p:
+            b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            pg = b.new_page()
+            pg.goto(self.url)
+            self.assertNotIn("Alumno", pg.evaluate(convertir, [datos, False]))
+            md = pg.evaluate(convertir, [datos, True])
+            b.close()
+        self.assertLess(md.index("ANTES"), md.index("Alumno"), md)
+        self.assertLess(md.index("Alumno"), md.index("DESPUES"), md)
+
     def test_idioma_del_navegador(self):
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])

@@ -73,11 +73,13 @@ It installs Python if needed (Windows) and its components (about 300 MB), and cr
 
 ```bash
 # from the unpacked folder (Windows: py instead of .venv/bin/python)
-.venv/bin/python anonimizar_aules.py "Assignment 3-12345.zip" --lang en [--con-ocr | --sin-ocr] [--nia] [--dias 30] [-o folder]
+.venv/bin/python anonimizar_aules.py "Assignment 3-12345.zip" --lang en [--con-ocr | --sin-ocr] [--ocr-todas] [--nia] [--dias 30] [-o folder]
 .venv/bin/python preparar_notas.py grades.csv "Grades-Assignment 3-12345.csv" --lang en
 ```
 
 `--con-ocr` / `--sin-ocr`: read images, or skip them. `--nia`: also remove 8-digit numbers. `--dias`: delete tables older than that many days (0 = never).
+
+`--ocr-todas` (experimental): also read the images on PDF pages that have text. Much slower.
 
 ### Known limitations
 
@@ -88,6 +90,8 @@ It installs Python if needed (Windows) and its components (about 300 MB), and cr
 - **Grades must be plain numbers.** Letter grades (B+), percentages and marks on another scale are not copied to the worksheet: the program tells you which ones.
 - To separate first and last names it assumes "First Last1 Last2" or "Last, First". The particles it ignores (*de*, *van*, *von*…) are mostly Spanish and European.
 - **OCR** reads printed text and screenshots well, but handwriting very badly. The web version's OCR is set up for Spanish and Catalan/Valencian; it also reads English, with more mistakes.
+- **Images on PDF pages with text are skipped by default.** The option to read them is experimental and has not been measured on very small text. In the web version, images on two-column pages may end up out of place.
+- **Two columns may get mixed** line by line, both in text and inside an image.
 - A diagram without text inside a document cannot be graded this way.
 - Old Office formats (`.doc`, `.ppt`, `.xls`) are not accepted. Spreadsheets are limited to 200 rows and 30 columns per sheet, without charts.
 
@@ -262,7 +266,7 @@ Uso desde la línea de comandos, desde la carpeta descomprimida:
 
 ```bat
 :: Windows  (--dias 0: no borrar las tablas antiguas)
-py anonimizar_aules.py "Tarea 3-12345.zip" [--con-ocr | --sin-ocr] [--nia] [--dias 30] [-o carpeta_salida]
+py anonimizar_aules.py "Tarea 3-12345.zip" [--con-ocr | --sin-ocr] [--ocr-todas] [--nia] [--dias 30] [-o carpeta_salida]
 py preparar_notas.py notas.csv "Calificaciones-...-12345.csv"
 ```
 
@@ -276,6 +280,8 @@ py preparar_notas.py notas.csv "Calificaciones-...-12345.csv"
 
 Al empezar, el programa pregunta si se anonimizan también las imágenes y los PDF escaneados (OCR, más lento). `--con-ocr` y `--sin-ocr` responden por adelantado; con `--sin-ocr` las imágenes se omiten.
 
+`--ocr-todas` (en pruebas) lee además las imágenes de las páginas de PDF con texto. Es mucho más lento.
+
 `--nia` borra también los números de 8 cifras. No está activado por defecto porque borraría valores legítimos, como `11111111` en ejercicios de redes.
 
 ### Limitaciones conocidas
@@ -284,6 +290,8 @@ Al empezar, el programa pregunta si se anonimizan también las imágenes y los P
 - **No detecta apodos ni otras formas del nombre** que no estén en Moodle (*Paco* si en Moodle es *Francisco*), ni un nombre escrito en otro alfabeto. Tampoco un nombre suelto en minúsculas (*rosa*), porque puede ser una palabra corriente.
 - **Las notas tienen que ser números.** Las letras, los porcentajes y las notas sobre otra escala no se pasan a la hoja: el programa dice cuáles son.
 - **OCR:** lee bien texto impreso y capturas de pantalla, pero **muy mal la letra manuscrita**. El texto del OCR puede tener errores; la IA lo recibe marcado como tal. Cada página escaneada tarda unos segundos.
+- **Las imágenes de las páginas de PDF con texto se omiten por defecto.** La opción para leerlas está en pruebas y no se ha medido con letra muy pequeña. En la web, en páginas a dos columnas pueden quedar fuera de su sitio.
+- **Dos columnas pueden mezclarse** línea a línea, tanto en el texto como dentro de una imagen.
 - El texto de las imágenes de un Word o un PowerPoint aparece en su sitio, pero sin la imagen: un esquema o un diagrama sin texto no se puede corregir así.
 - **No acepta formatos antiguos de Office** (`.doc`, `.ppt`, `.xls`): avisa para que pidas al alumno el formato actual o lo revises a mano.
 - De las hojas de cálculo (Excel y LibreOffice Calc) incluye como máximo 200 filas y 30 columnas por hoja. No incluye gráficos ni imágenes de la hoja, y las fórmulas aparecen con los nombres de función en inglés, que es como las guardan los dos programas (`SUM` = `SUMA`).

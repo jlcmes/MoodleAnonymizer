@@ -188,8 +188,10 @@ export const VA_HTML = {
     "En Moodle, en la tasca, tria <b>Descarregar tots els lliuraments</b>. Després solta ací el ZIP, sense descomprimir-lo.",
   "📦 <b>Suelta aquí el ZIP de Moodle</b><br>o haz clic para elegirlo":
     "📦 <b>Solta ací el ZIP de Moodle</b><br>o fes clic per a triar-lo",
-  "<input type=\"checkbox\" id=\"ocr\" checked=\"\"> <b>Anonimizar también las imágenes y los PDF escaneados</b> (más lento, con OCR).<br><span class=\"suave\">Desmárcalo si las entregas son solo texto o no necesitas las capturas: irá mucho más rápido y las imágenes no se envían a la IA (se omiten).</span>":
-    "<input type=\"checkbox\" id=\"ocr\" checked> <b>Anonimitzar també les imatges i els PDF escanejats</b> (més lent, amb OCR).<br><span class=\"suave\">Desmarca-ho si els lliuraments són només text o no necessites les captures: anirà molt més ràpid i les imatges no s'envien a la IA (s'ometen).</span>",
+  "<input type=\"checkbox\" id=\"ocr\" checked=\"\"> <b>Anonimizar también las imágenes (archivos .jpg o .png, y las de Word, LibreOffice y PowerPoint) y los PDF escaneados</b> (más lento, con OCR).<br><span class=\"suave\">Desmárcalo si las entregas son solo texto o no necesitas las capturas: irá mucho más rápido y las imágenes no se envían a la IA (se omiten).</span>":
+    "<input type=\"checkbox\" id=\"ocr\" checked> <b>Anonimitzar també les imatges (arxius .jpg o .png, i les de Word, LibreOffice i PowerPoint) i els PDF escanejats</b> (més lent, amb OCR).<br><span class=\"suave\">Desmarca-ho si els lliuraments són només text o no necessites les captures: anirà molt més ràpid i les imatges no s'envien a la IA (s'ometen).</span>",
+  "<input type=\"checkbox\" id=\"ocrTodas\"> <b>Leer todas las imágenes de los documentos PDF</b> (mucho más lento, con OCR).<br><span class=\"suave\">Útil para anonimizar documentos con capturas de pantalla, pero también se procesarán imágenes como membretes, logotipos, etc.</span>":
+    "<input type=\"checkbox\" id=\"ocrTodas\"> <b>Llegir totes les imatges dels documents PDF</b> (molt més lent, amb OCR).<br><span class=\"suave\">Útil per a anonimitzar documents amb captures de pantalla, però també es processaran imatges com ara capçaleres impreses, logotips, etc.</span>",
   "<input type=\"checkbox\" id=\"nia\"> Borrar también los números de 8 cifras (NIA)":
     "<input type=\"checkbox\" id=\"nia\"> Esborrar també els números de 8 xifres (NIA)",
   "Revisa el texto antes de subirlo":
