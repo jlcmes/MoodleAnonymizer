@@ -4,7 +4,7 @@ Genera los ZIP de la release a partir del repositorio:
     dist/anonimizador-moodle-v<versión>-windows.zip   y  -linux.zip   (castellano y valenciano)
     dist/moodle-anonymizer-v<versión>-windows.zip    y  -linux.zip   (inglés)
 
-Cada ZIP es autónomo: lleva los scripts de su sistema, los .py de src/,
+Cada ZIP es autónomo: lleva los scripts de su sistema, los .py de src/ (y el modelo de caras),
 el README, la licencia y el LEEME de su carpeta, todo en una sola carpeta.
 
 Uso (desde la raíz del repositorio):  python3 herramientas/crear_releases.py
@@ -18,7 +18,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 VERSION = re.search(r'__version__ = "([^"]+)"',
                     (RAIZ / "src" / "anonimizar_aules.py").read_text(encoding="utf-8")).group(1)
 DIST = RAIZ / "dist"
-CODIGO = sorted((RAIZ / "src").glob("*.py"))
+CODIGO = sorted((RAIZ / "src").glob("*.py")) + [RAIZ / "src" / "deteccion_facial.onnx",
+                                                 RAIZ / "src" / "deteccion_facial.LICENSE.txt"]
 COMUNES = [RAIZ / "README.md", RAIZ / "LICENSE", RAIZ / "docs" / "guia-profesorado.md", RAIZ / "docs" / "guia-professorat.md",
            RAIZ / "Tutorial_anonimizador_moodle.pdf", RAIZ / "Tutorial_anonimizador_moodle_va.pdf"] + CODIGO
 COMUNES_EN = [RAIZ / "README.md", RAIZ / "LICENSE", RAIZ / "Tutorial_moodle_anonymizer_en.pdf"] + CODIGO

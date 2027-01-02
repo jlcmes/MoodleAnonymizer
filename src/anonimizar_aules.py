@@ -29,12 +29,18 @@ Formatos: .docx .odt .rtf .html .pdf .pptx .xlsx .ods, código y texto plano
 (.txt .py .java .sql .sh .ps1 .bat .xml .json .csv ...), imágenes y
 comprimidos (.zip .rar .7z) dentro de la entrega.
 Con OCR local (RapidOCR) se leen los PDF escaneados, las fotos y las
-capturas de pantalla de dentro de los documentos. Las imágenes nunca se
-copian a la salida: solo su texto, anonimizado. --sin-ocr lo desactiva.
+capturas de pantalla de dentro de los documentos. A la salida solo va su
+texto, anonimizado (salvo con --tapar-imagenes). --sin-ocr lo desactiva.
+Con --ocr-todas se leen además las imágenes de las páginas de PDF que tienen
+texto (más lento).
+Con --tapar-imagenes se guarda además una copia de cada imagen leída, con los
+datos personales y las caras tapados (revisa las copias antes de usarlas).
 """
 
 import argparse
+import base64
 import csv
+import hashlib
 import os
 import random
 import time
@@ -48,7 +54,10 @@ import zipfile
 from pathlib import Path
 
 from idioma import L, carpeta_privada, traducir_etiquetas
+from deteccion_facial import detector_caras
+from ocr import OCR_FIN, OCR_INI, leer_imagen, motor_ocr
 from palabras_comunes import COMUNES
+from tapar_imagenes import Tapado
 
 __version__ = "1.3"  # versión en pruebas
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -592,45 +601,38 @@ class Anonimizador:
 # OCR local (RapidOCR): PDF escaneados, fotos y capturas de pantalla
 # --------------------------------------------------------------------------
 USAR_OCR = True          # se desactiva con --sin-ocr
-_MOTOR_OCR = None
-OCR_INI, OCR_FIN = "\u2063OCR\u2063", "\u2063/OCR\u2063"   # marcas invisibles para el anonimizador
-FN_INI, FN_FIN = "\u2063FN\u2063", "\u2063/FN\u2063"        # nombres de archivo
-
-
-def motor_ocr():
-    """Carga RapidOCR la primera vez que hace falta. None si no está disponible."""
-    global _MOTOR_OCR
-    if _MOTOR_OCR is None:
-        try:
-            import logging
-            from rapidocr import RapidOCR
-            logging.getLogger("RapidOCR").setLevel(logging.CRITICAL)
-            _MOTOR_OCR = RapidOCR(params={"Global.log_level": "critical"})
-        except Exception:  # noqa: BLE001
-            _MOTOR_OCR = False
-    return _MOTOR_OCR or None
+OCR_TODAS = False        # --ocr-todas: también las imágenes de las páginas de PDF con texto
+_LEIDAS = {}             # huella de la imagen -> texto: logotipos y cabeceras se repiten mucho
+TAPADO = None            # --tapar-imagenes
+FN_INI, FN_FIN = "\u2063FN\u2063", "\u2063/FN\u2063"        # marcas invisibles: nombres de archivo
 
 
 def ocr_imagen(datos: bytes) -> str:
     """Texto de una imagen (bytes). Cadena vacía si no hay texto o no hay OCR."""
     if not USAR_OCR or len(datos) < 2000:          # iconos y adornos: se ignoran
         return ""
-    motor = motor_ocr()
-    if motor is None:
-        return ""
-    try:
-        r = motor(datos)
-        txts = [t for t, sc in zip(r.txts or (), r.scores or ()) if sc >= 0.5]
-        return "\n".join(txts).strip()
-    except Exception:  # noqa: BLE001
-        return ""
+    huella = hashlib.sha256(datos).digest()
+    if huella not in _LEIDAS:
+        motor = motor_ocr()
+        if motor is None:
+            return ""
+        try:
+            im, lineas = leer_imagen(motor, datos)
+            txts = [lecturas[0][0] for _, lecturas in lineas if lecturas[0][1] >= 0.5]
+            _LEIDAS[huella] = "\n".join(txts).strip()
+        except Exception:  # noqa: BLE001
+            return ""
+        if TAPADO:
+            TAPADO.guardar(huella, datos, im, lineas)
+    return TAPADO.enlazar(_LEIDAS[huella], huella) if TAPADO else _LEIDAS[huella]
 
 
 def bloque_ocr(texto: str, titulo: str = L("Imagen")) -> str:
+    enlace = getattr(texto, "enlace", "")
     if not texto:
-        return L("*[{} sin texto]*", titulo.lower())
+        return L("*[{} sin texto]*", titulo.lower()) + enlace
     lineas = "\n".join("> " + l for l in texto.splitlines())
-    return (L("\n> **{}** (texto obtenido por OCR, puede contener errores):\n>\n{}{}{}\n", titulo, OCR_INI, lineas, OCR_FIN))
+    return (L("\n> **{}** (texto obtenido por OCR, puede contener errores):\n>\n{}{}{}\n", titulo, OCR_INI, lineas, OCR_FIN)) + enlace
 
 
 # --------------------------------------------------------------------------
@@ -640,12 +642,16 @@ RE_IMG_MD = re.compile(r"!\[[^\]]*\]\(([^)\s]*)[^)]*\)(\{[^}]*\})?")
 RE_IMG_HTML = re.compile(r"<img\b[^>]*?src=[\"']([^\"']*)[\"'][^>]*>|<img\b[^>]*>", re.I)
 
 
-def sustituir_imagenes(md: str, base: Path = None):
-    """Cambia cada imagen por su texto OCR (si el archivo está en 'base') o un aviso."""
+def sustituir_imagenes(md: str, base: Path = None, incrustadas: bool = False):
+    """Cambia cada imagen por su texto OCR (si el archivo está en 'base', o si va
+    incrustada como data: y se pide con 'incrustadas') o un aviso."""
     n = [0]
 
     def rep(m):
         ruta = m.group(1) or ""
+        if incrustadas and ruta.startswith("data:image/") and ";base64," in ruta:
+            n[0] += 1
+            return bloque_ocr(ocr_imagen(base64.b64decode(ruta.split(",", 1)[1])))
         f = (base / ruta).resolve() if base and ruta and "://" not in ruta else None
         # solo imágenes extraídas del propio documento (nunca rutas como /home/...)
         if f and f.is_file() and base.resolve() in f.parents:
@@ -676,23 +682,30 @@ def convertir_pdf(p: Path):
         n_paginas = len(d)
     # 1) Páginas con texto: Markdown con pymupdf4llm SIN su OCR propio
     #    (el OCR lo hacemos nosotros para poder anonimizarlo con búsqueda aproximada)
-    md = ""
+    md, aviso_img = "", None
+    # --ocr-todas: pymupdf4llm incrusta cada imagen en su sitio (también las pequeñas)
+    todas = bool(con_texto) and OCR_TODAS and USAR_OCR
+    if todas and motor_ocr() is None:
+        todas, aviso_img = False, L("imagen no leída: OCR no instalado")
+    extra = {"embed_images": True, "image_size_limit": 0, "dpi": 200} if todas else {}
     if con_texto:
         try:
             import pymupdf4llm
             try:
                 md = pymupdf4llm.to_markdown(str(p), pages=con_texto, show_progress=False,
-                                             use_ocr=False)
+                                             use_ocr=False, **extra)
             except TypeError:                     # versiones antiguas sin use_ocr
-                md = pymupdf4llm.to_markdown(str(p), pages=con_texto, show_progress=False)
+                md = pymupdf4llm.to_markdown(str(p), pages=con_texto, show_progress=False, **extra)
         except Exception:  # noqa: BLE001  -> texto plano como respaldo
             with pymupdf.open(str(p)) as d:
                 md = "\n\n".join(d[i].get_text() for i in con_texto)
-        md, _ = sustituir_imagenes(md)
+            if todas:
+                aviso_img = L("no se han podido leer las imágenes del PDF: revísalo a mano")
+        md, _ = sustituir_imagenes(md, incrustadas=todas)
     # 2) Páginas sin texto (escaneadas o fotos): OCR página a página
     sin_texto = [i for i in range(n_paginas) if i not in set(con_texto)]
     if not sin_texto:
-        return md, None
+        return md, aviso_img
     if not USAR_OCR:
         return md, L("{} página(s) escaneada(s) sin leer (OCR desactivado)", len(sin_texto))
     if motor_ocr() is None:
@@ -1170,9 +1183,17 @@ def main():
     ap.add_argument("--dias", type=int, default=30,
                     help=L("Borra las tablas privadas con más de N días (por defecto 30; 0 = no borrar)"))
     ap.add_argument("--sin-ocr", action="store_true",
-                    help=L("No leer imágenes ni PDF escaneados (más rápido; las imágenes se omiten)"))
+                    help=L("No leer imágenes ni PDF escaneados: mucho más rápido, pero se omiten"))
     ap.add_argument("--con-ocr", action="store_true",
-                    help=L("Leer imágenes y PDF escaneados sin preguntar"))
+                    help=L("Anonimizar también las imágenes (archivos .jpg o .png, y las de Word, LibreOffice y "
+                           "PowerPoint) y los PDF escaneados (más lento, con OCR)"))
+    ap.add_argument("--ocr-todas", action="store_true",
+                    help=L("Leer todas las imágenes de los documentos PDF (mucho más lento, con OCR). Útil para anonimizar "
+                           "documentos con capturas de pantalla, pero también se procesarán imágenes como membretes, logotipos, etc."))
+    ap.add_argument("--tapar-imagenes", action="store_true",
+                    help=L("Guarda una copia de cada imagen leída con los datos personales y las caras tapados"))
+    ap.add_argument("--margen-tapado", type=int, default=20, metavar="N",
+                    help=L("Avanzado: agranda cada rectángulo un N%% de la altura del texto (por defecto 20)"))
     ap.add_argument("--nia", action="store_true",
                     help=L("Borra también cualquier número de 8 cifras (NIA)"))
     ap.add_argument("--lang", "--idioma", choices=["es", "en"],   # lo lee idioma.py al arrancar
@@ -1180,8 +1201,19 @@ def main():
     args = ap.parse_args()
 
     print(L("Anonimizador para Moodle v{} (en pruebas)", __version__))
-    global USAR_OCR
-    if args.sin_ocr or args.con_ocr:
+    global USAR_OCR, OCR_TODAS, TAPADO
+    if args.ocr_todas and args.sin_ocr:
+        ap.error(L("--ocr-todas no se puede usar con --sin-ocr"))
+    if args.tapar_imagenes and args.sin_ocr:
+        ap.error(L("--tapar-imagenes no se puede usar con --sin-ocr"))
+    if args.margen_tapado < 0:
+        ap.error(L("--margen-tapado no puede ser negativo"))
+    if args.tapar_imagenes and motor_ocr() is None:
+        sys.exit(L("[X] No se pueden tapar las imágenes: OCR no instalado, ejecuta de nuevo el instalador."))
+    if args.tapar_imagenes and detector_caras() is None:
+        sys.exit(L("[X] No se pueden tapar las caras: falta un componente, ejecuta de nuevo el instalador."))
+    OCR_TODAS = args.ocr_todas
+    if args.sin_ocr or args.con_ocr or args.ocr_todas or args.tapar_imagenes:
         USAR_OCR = not args.sin_ocr
     else:
         # Lo elige el profesor: el OCR es lo más lento del proceso
@@ -1248,10 +1280,13 @@ def main():
         if salida.exists():
             shutil.rmtree(salida)
         salida.mkdir(parents=True)
+        TAPADO = Tapado(anon, salida, args.margen_tapado) if args.tapar_imagenes else None
 
         todos, avisos_tot, n_arch = [], [], 0
         for codigo in sorted(entregas):
             bloques = [L("# Entrega {}\n", codigo)]
+            if TAPADO:
+                TAPADO.alumno(codigo)
             for i, (nombre_arch, ruta) in enumerate(sorted(entregas[codigo]), 1):
                 md, aviso = convertir(ruta, tmp)
                 titulo = anon.nombre_archivo(nombre_arch)
@@ -1275,6 +1310,10 @@ def main():
         print(L("Archivos para subir a la IA: {}", salida))
         if alumnos:
             print(L("Tabla privada código-alumno (NO la subas): {}", ruta_tabla))
+        if TAPADO and TAPADO.total:
+            print(L("\n[!] {} imagen(es) tapada(s) en {}. Míralas antes de subirlas: pueden quedar",
+                    TAPADO.total, TAPADO.carpeta))
+            print(L("    caras de lado o borrosas, letra manuscrita o nombres que el OCR no haya leído bien."))
         if avisos_tot:
             print(L("\nRevisa a mano:"))
             print("\n".join(avisos_tot))

@@ -344,7 +344,8 @@ document.addEventListener("DOMContentLoaded", () => {
   pintarTablas();
   zonaArchivos($("#zona1"), $("#archivo1"), (fs) => { const z = fs.find((f) => /\.zip$/i.test(f.name)); if (z) anonimizar(z); else $("#log1").innerHTML = L`<p class='error'>Suelta el ZIP descargado de Moodle.</p>`; });
   zonaArchivos($("#zona2"), $("#archivo2"), prepararNotas);
-  $("#ocr").onchange = () => { opciones.ocr = $("#ocr").checked; };
+  $("#ocr").onchange = () => { opciones.ocr = $("#ocr").checked; $("#ocrTodas").disabled = !opciones.ocr; };
+  $("#ocrTodas").onchange = () => { opciones.ocrTodas = $("#ocrTodas").checked; };
   $("#cargarCopia").onclick = () => $("#archivoCopia").click();
   $("#archivoCopia").onchange = async () => {
     const f = $("#archivoCopia").files[0]; $("#archivoCopia").value = "";

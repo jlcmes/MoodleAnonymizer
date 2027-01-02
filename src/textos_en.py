@@ -60,10 +60,33 @@ EN = {
       "Moodle Anonymizer v{} (beta)",
     "Borra también cualquier número de 8 cifras (NIA)":
       "Also removes any 8-digit number (student ID)",
-    "Leer imágenes y PDF escaneados sin preguntar":
-      "Read images and scanned PDFs without asking",
-    "No leer imágenes ni PDF escaneados (más rápido; las imágenes se omiten)":
-      "Do not read images or scanned PDFs (faster; images are omitted)",
+    "Anonimizar también las imágenes (archivos .jpg o .png, y las de Word, LibreOffice y PowerPoint) y los PDF escaneados (más lento, con OCR)":
+      "Anonymize images too (.jpg or .png files, and those in Word, LibreOffice and PowerPoint) and scanned PDFs (slower, uses OCR)",
+    "Leer todas las imágenes de los documentos PDF (mucho más lento, con OCR). Útil para anonimizar documentos con capturas de pantalla, pero también se procesarán imágenes como membretes, logotipos, etc.":
+        "Read all the images in PDF documents (much slower, uses OCR). Useful to anonymize documents with screenshots, but images such as letterheads, logos, etc. will also be processed.",
+    "--ocr-todas no se puede usar con --sin-ocr":
+        "--ocr-todas cannot be used with --sin-ocr",
+    "imagenes": "images",
+    "Guarda una copia de cada imagen leída con los datos personales y las caras tapados":
+        "Save a copy of each image read, with personal data and faces covered",
+    "Avanzado: agranda cada rectángulo un N%% de la altura del texto (por defecto 20)":
+        "Advanced: enlarge each rectangle by N%% of the text height (default 20)",
+    "--tapar-imagenes no se puede usar con --sin-ocr":
+        "--tapar-imagenes cannot be used with --sin-ocr",
+    "--margen-tapado no puede ser negativo":
+        "--margen-tapado cannot be negative",
+    "[X] No se pueden tapar las imágenes: OCR no instalado, ejecuta de nuevo el instalador.":
+        "[X] Cannot cover the images: OCR is not installed, run the installer again.",
+    "[X] No se pueden tapar las caras: falta un componente, ejecuta de nuevo el instalador.":
+        "[X] Cannot cover the faces: a component is missing, run the installer again.",
+    "\n[!] {} imagen(es) tapada(s) en {}. Míralas antes de subirlas: pueden quedar":
+        "\n[!] {} covered image(s) in {}. Look at them before uploading: there may be",
+    "    caras de lado o borrosas, letra manuscrita o nombres que el OCR no haya leído bien.":
+        "    faces in profile or blurred, handwriting or names that the OCR did not read correctly.",
+    "no se han podido leer las imágenes del PDF: revísalo a mano":
+        "the images in the PDF could not be read: check it by hand",
+    "No leer imágenes ni PDF escaneados: mucho más rápido, pero se omiten":
+      "Do not read images or scanned PDFs: much faster, but they are omitted",
     "Borra las tablas privadas con más de N días (por defecto 30; 0 = no borrar)":
       "Deletes private tables older than N days (default 30; 0 = never delete)",
     "Carpeta de salida (por defecto, junto al ZIP)":
